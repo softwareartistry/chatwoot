@@ -27,9 +27,7 @@ const ERROR_MESSAGES = {
   'no-account-found': 'LOGIN.OAUTH.NO_ACCOUNT_FOUND',
   'business-account-only': 'LOGIN.OAUTH.BUSINESS_ACCOUNTS_ONLY',
   'shopify-installation-failed': 'LOGIN.OAUTH.SHOPIFY_INSTALLATION_FAILED',
-  'saml-authentication-failed': 'LOGIN.SAML.API.ERROR_MESSAGE',
   'access-denied': 'LOGIN.OAUTH.SIGN_IN_FAILED',
-  'saml-not-enabled': 'LOGIN.SAML.API.ERROR_MESSAGE',
 };
 
 const IMPERSONATION_URL_SEARCH_KEY = 'impersonation';
@@ -166,7 +164,10 @@ export default {
     if (this.authError) {
       // Wait for the sibling snackbar to mount and subscribe to toast events.
       this.$nextTick(() => {
-        const messageKey = ERROR_MESSAGES[this.authError] ?? 'LOGIN.API.UNAUTH';
+        // SAML error codes carry whatever reason the identity provider step failed with, so match the prefix.
+        const messageKey = this.authError.startsWith('saml-')
+          ? 'LOGIN.SAML.API.ERROR_MESSAGE'
+          : (ERROR_MESSAGES[this.authError] ?? 'LOGIN.API.UNAUTH');
         // Use a method to get the translated text to avoid dynamic key warning
         const translatedMessage = this.getTranslatedMessage(messageKey);
         useAlert(translatedMessage, { duration: AUTH_ERROR_TOAST_DURATION });
@@ -191,6 +192,8 @@ export default {
           return this.$t('LOGIN.OAUTH.SHOPIFY_INSTALLATION_FAILED');
         case 'LOGIN.OAUTH.SIGN_IN_FAILED':
           return this.$t('LOGIN.OAUTH.SIGN_IN_FAILED');
+        case 'LOGIN.SAML.API.ERROR_MESSAGE':
+          return this.$t('LOGIN.SAML.API.ERROR_MESSAGE');
         case 'LOGIN.API.UNAUTH':
         default:
           return this.$t('LOGIN.API.UNAUTH');
