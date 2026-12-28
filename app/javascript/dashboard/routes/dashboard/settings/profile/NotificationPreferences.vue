@@ -153,17 +153,6 @@ export default {
         useAlert(this.$t('PROFILE_SETTINGS.FORM.API.UPDATE_ERROR'));
       }
     },
-    handleInput(type, id) {
-      if (type === 'email') {
-        this.handleEmailInput(id);
-      } else {
-        this.handlePushInput(id);
-      }
-    },
-    handleEmailInput(id) {
-      this.selectedEmailFlags = this.toggleInput(this.selectedEmailFlags, id);
-      this.updateNotificationSettings();
-    },
     handlePushInput(id) {
       this.selectedPushFlags = this.toggleInput(this.selectedPushFlags, id);
       this.updateNotificationSettings();
@@ -187,19 +176,11 @@ export default {
         class="grid content-center h-12 grid-cols-12 gap-4 py-0 rounded-t-xl"
       >
         <TableHeaderCell
-          :span="7"
+          :span="9"
           label="`${$t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.TYPE_TITLE')}`"
         >
           <span class="text-heading-3 normal-case text-n-slate-12">
             {{ $t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.TYPE_TITLE') }}
-          </span>
-        </TableHeaderCell>
-        <TableHeaderCell
-          :span="2"
-          label="`${$t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.EMAIL')}`"
-        >
-          <span class="text-heading-3 normal-case text-n-slate-12">
-            {{ $t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.EMAIL') }}
           </span>
         </TableHeaderCell>
         <TableHeaderCell
@@ -223,24 +204,19 @@ export default {
           class="grid items-center content-center h-12 grid-cols-12 gap-4 py-0 rounded-t-xl"
         >
           <div
-            class="flex flex-row items-start gap-2 col-span-7 px-0 py-2 text-sm tracking-[0.5] rtl:text-right"
+            class="flex flex-row items-start gap-2 col-span-9 px-0 py-2 text-sm tracking-[0.5] rtl:text-right"
           >
             <span class="text-body-main text-n-slate-12">
               {{ $t(notification.label) }}
             </span>
           </div>
           <div
-            v-for="(type, typeIndex) in ['email', 'push']"
-            :key="typeIndex"
-            class="flex items-start gap-2 px-0 text-sm tracking-[0.5] text-left rtl:text-right"
-            :class="`col-span-${type === 'push' ? 3 : 2}`"
+            class="flex items-start gap-2 col-span-3 px-0 text-sm tracking-[0.5] text-left rtl:text-right"
           >
             <CheckBox
-              :value="`${type}_${notification.value}`"
-              :is-checked="
-                checkFlagStatus(type, notification.value, selectedPushFlags)
-              "
-              @update="id => handleInput(type, id)"
+              :value="`push_${notification.value}`"
+              :is-checked="checkFlagStatus('push', notification.value)"
+              @update="handlePushInput"
             />
           </div>
         </div>
@@ -248,27 +224,6 @@ export default {
     </div>
     <!--  Layout for mobile devices -->
     <div class="flex flex-col gap-6 sm:hidden">
-      <span class="text-heading-3 text-n-slate-12">
-        {{ $t('PROFILE_SETTINGS.FORM.EMAIL_NOTIFICATIONS_SECTION.TITLE') }}
-      </span>
-      <div class="flex flex-col gap-4">
-        <div
-          v-for="(notification, index) in filteredNotificationTypes"
-          :key="index"
-          class="flex flex-row items-start gap-2"
-        >
-          <CheckBox
-            :id="`email_${notification.value}`"
-            :value="`email_${notification.value}`"
-            :is-checked="checkFlagStatus('email', notification.value)"
-            @update="handleEmailInput"
-          />
-          <span class="text-body-main text-n-slate-12">{{
-            $t(notification.label)
-          }}</span>
-        </div>
-      </div>
-
       <div class="flex items-center justify-start gap-2">
         <span class="text-heading-3 text-n-slate-12">
           {{ $t('PROFILE_SETTINGS.FORM.PUSH_NOTIFICATIONS_SECTION.TITLE') }}

@@ -92,8 +92,7 @@ export default {
             '/assets/images/dashboard/profile/hot-key-ctrl-enter-dark.svg',
         },
       ],
-      // Jeeves: no role has this permission, so notification preferences stay hidden
-      notificationPermissions: ['notification_preferences_manage'],
+      notificationPermissions: [...ROLES, ...CONVERSATION_PERMISSIONS],
       audioNotificationPermissions: [...ROLES, ...CONVERSATION_PERMISSIONS],
     };
   },
