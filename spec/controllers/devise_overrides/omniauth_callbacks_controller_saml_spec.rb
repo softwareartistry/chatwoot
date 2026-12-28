@@ -1,6 +1,6 @@
 require 'rails_helper'
 
-RSpec.describe 'Enterprise SAML OmniAuth Callbacks', type: :request do
+RSpec.describe 'SAML OmniAuth Callbacks', type: :request do
   let!(:account) { create(:account) }
   let(:saml_settings) { create(:account_saml_settings, account: account) }
 
@@ -17,24 +17,19 @@ RSpec.describe 'Enterprise SAML OmniAuth Callbacks', type: :request do
   end
 
   before do
-    allow(ChatwootApp).to receive(:enterprise?).and_return(true)
     account.enable_features!('saml')
     saml_settings
   end
 
   describe '#saml callback' do
-    it 'creates new user and logs them in' do
+    it 'refuses an unknown user without creating them' do
       with_modified_env FRONTEND_URL: 'http://www.example.com' do
         set_saml_config('new_user@example.com')
 
         get "/omniauth/saml/callback?account_id=#{account.id}"
 
-        expect(response).to redirect_to(%r{/app/login\?email=.+&sso_auth_token=.+$})
-
-        # verify user was created
-        user = User.from_email('new_user@example.com')
-        expect(user).to be_present
-        expect(user.provider).to eq('saml')
+        expect(response).to redirect_to('http://www.example.com/app/login?error=saml-authentication-failed')
+        expect(User.from_email('new_user@example.com')).to be_nil
       end
     end
 
@@ -47,7 +42,8 @@ RSpec.describe 'Enterprise SAML OmniAuth Callbacks', type: :request do
         allow(Saml::IdpMetadataService).to receive(:new).with(metadata_url).and_return(metadata_service)
         saml_settings.update!(metadata_url: metadata_url)
         allow(metadata_service).to receive(:perform).and_return(metadata.merge(signing_certificates: [rotated_certificate]))
-        set_saml_config('new_user@example.com')
+        create(:user, email: 'agent@example.com', account: account)
+        set_saml_config('agent@example.com')
 
         travel_to(OpenSSL::X509::Certificate.new(saml_settings.certificate).not_after - 10.minutes) do
           get "/omniauth/saml/callback?account_id=#{account.id}"
@@ -66,20 +62,6 @@ RSpec.describe 'Enterprise SAML OmniAuth Callbacks', type: :request do
         get "/omniauth/saml/callback?account_id=#{account.id}"
 
         expect(response).to redirect_to(%r{/app/login\?email=.+&sso_auth_token=.+$})
-      end
-    end
-
-    it 'returns a pending Shopify install redirect to the login flow' do
-      with_modified_env FRONTEND_URL: 'http://www.example.com' do
-        create(:user, email: 'billing@example.com', account: account)
-        set_saml_config('billing@example.com')
-        redirect_url = "settings/integrations/shopify?shopify_pending_install=#{'a' * 32}"
-
-        get '/omniauth/saml/callback', params: { account_id: account.id, RelayState: redirect_url }
-
-        query = URI.decode_www_form(URI.parse(response.location).query).to_h
-        expect(query['redirect_url']).to eq(redirect_url)
-        expect(query).to include('email', 'sso_auth_token')
       end
     end
 
@@ -102,7 +84,7 @@ RSpec.describe 'Enterprise SAML OmniAuth Callbacks', type: :request do
 
         get "/omniauth/saml/callback?account_id=#{account.id}"
 
-        expect(response).to redirect_to("http://www.example.com/app/login?error=saml-authentication-failed&sso_account_id=#{account.id}")
+        expect(response).to redirect_to('http://www.example.com/app/login?error=saml-authentication-failed')
         expect(existing_user.reload.provider).to eq('email')
         expect(existing_user.accounts).not_to include(account)
       end

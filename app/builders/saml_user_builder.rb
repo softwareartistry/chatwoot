@@ -8,18 +8,19 @@ class SamlUserBuilder
   end
 
   def perform
-    @user = find_or_create_user
+    @user = find_user
     add_user_to_account if @user.persisted?
     @user
   end
 
   private
 
-  def find_or_create_user
+  # Unknown users are refused, never created: accounts share one identity provider realm, so a valid
+  # sign-in there does not mean the person belongs to this account.
+  def find_user
     user = User.from_email(saml_email)
 
-    return create_user unless user
-    return existing_user_for_account(user) if user_belongs_to_account?(user) && @saml_settings&.trusted_by_accounts_of?(user)
+    return existing_user_for_account(user) if user && user_belongs_to_account?(user) && @saml_settings&.trusted_by_accounts_of?(user)
 
     raise AuthenticationFailed, I18n.t('auth.saml.authentication_failed')
   end
@@ -47,21 +48,6 @@ class SamlUserBuilder
     return if user.account_users.administrator.exists?
 
     user.update!(provider: 'saml')
-  end
-
-  def create_user
-    full_name = [auth_attribute('first_name'), auth_attribute('last_name')].compact.join(' ')
-    fallback_name = auth_attribute('name') || saml_email.to_s.split('@').first
-
-    User.create(
-      email: saml_email,
-      name: (full_name.presence || fallback_name),
-      display_name: auth_attribute('first_name'),
-      provider: 'saml',
-      uid: uid,
-      password: SecureRandom.hex(32),
-      confirmed_at: Time.current
-    )
   end
 
   def add_user_to_account

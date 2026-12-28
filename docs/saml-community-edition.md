@@ -32,7 +32,8 @@ OSS Gemfile). No new gems required.
 |------|---------|
 | `app/models/account_saml_settings.rb` | Per-account SAML settings model (validates X.509 cert, generates SP entity id, triggers provider-flip job) |
 | `app/policies/account_saml_settings_policy.rb` | Admin-only authorization |
-| `app/builders/saml_user_builder.rb` | Find/create user from assertion, role mapping, JIT provisioning |
+| `app/builders/saml_user_builder.rb` | Find the account's existing user from the assertion, role mapping. Unknown users are refused, never created |
+| `app/services/saml/idp_metadata_service.rb` | Reads the IdP settings from a metadata URL |
 | `app/controllers/api/v1/accounts/saml_settings_controller.rb` | CRUD for account SAML settings |
 | `app/controllers/api/v1/auth_controller.rb` | `saml_login` — initiates SP-initiated SSO |
 | `app/jobs/saml/update_account_users_provider_job.rb` | Flips account users between `email`/`saml` provider (skips admins) |
