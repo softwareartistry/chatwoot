@@ -14,6 +14,7 @@ class DeviseOverrides::SessionsController < DeviseTokenAuth::SessionsController
   # the SAML/password-disabled guards below, so header-based requests can't
   # bypass them).
   before_action :merge_credential_headers, only: [:create]
+  before_action :reject_non_string_email, only: [:create]
   before_action :reject_saml_user_password_login, only: [:create]
   before_action :reject_password_login_when_disabled, only: [:create]
   before_action :process_sso_auth_token, only: [:create]
@@ -54,6 +55,10 @@ class DeviseOverrides::SessionsController < DeviseTokenAuth::SessionsController
   def merge_credential_headers
     params[:email] ||= request.headers['email'] unless request.headers['email'].nil?
     params[:password] ||= request.headers['password'] unless request.headers['password'].nil?
+  end
+
+  def reject_non_string_email
+    render_create_error_bad_credentials if params.key?(:email) && !params[:email].is_a?(String)
   end
 
   def find_user_for_authentication
