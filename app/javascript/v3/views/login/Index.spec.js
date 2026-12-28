@@ -2,10 +2,13 @@ import Login from './Index.vue';
 import routes from '../routes';
 import { getLoginRedirectURL } from '../../helpers/AuthHelper';
 import { login } from '../../api/auth';
+import { useAlert } from 'dashboard/composables';
 
 vi.mock('../../api/auth', () => ({
   login: vi.fn(),
 }));
+
+vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 
 describe('login retries', () => {
   beforeEach(() => {
@@ -139,5 +142,24 @@ describe('auth error messages', () => {
         'LOGIN.OAUTH.SIGN_IN_FAILED'
       )
     ).toEqual('LOGIN.OAUTH.SIGN_IN_FAILED');
+  });
+
+  it.each([
+    ['saml-authentication-failed', 'LOGIN.SAML.API.ERROR_MESSAGE'],
+    ['saml-not-enabled', 'LOGIN.SAML.API.ERROR_MESSAGE'],
+    ['saml-invalid_ticket', 'LOGIN.SAML.API.ERROR_MESSAGE'],
+    ['unknown-error', 'LOGIN.API.UNAUTH'],
+  ])('alerts the matching message for %s', (authError, message) => {
+    const context = {
+      authError,
+      $t: key => key,
+      $nextTick: callback => callback(),
+      getTranslatedMessage: Login.methods.getTranslatedMessage,
+      requestIdleCallbackPolyfill: vi.fn(),
+    };
+
+    Login.mounted.call(context);
+
+    expect(useAlert).toHaveBeenLastCalledWith(message, expect.anything());
   });
 });
