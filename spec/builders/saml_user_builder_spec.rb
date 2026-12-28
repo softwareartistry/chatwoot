@@ -24,52 +24,11 @@ RSpec.describe SamlUserBuilder do
 
   describe '#perform' do
     context 'when user does not exist' do
-      it 'creates a new user' do
-        expect { builder.perform }.to change(User, :count).by(1)
-      end
+      it 'refuses the sign-in without creating a user' do
+        create(:account_saml_settings, account: account)
 
-      it 'creates user with correct attributes' do
-        user = builder.perform
-
-        expect(user.email).to eq(email)
-        expect(user.name).to eq('SAML User')
-        expect(user.display_name).to eq('SAML')
-        expect(user.provider).to eq('saml')
-        expect(user.uid).to eq(email) # User model sets uid to email in before_validation callback
-        expect(user.confirmed_at).to be_present
-      end
-
-      it 'creates user with a random password' do
-        user = builder.perform
-        expect(user.encrypted_password).to be_present
-      end
-
-      it 'adds user to the account' do
-        user = builder.perform
-        expect(user.accounts).to include(account)
-      end
-
-      it 'sets default role as agent' do
-        user = builder.perform
-        account_user = AccountUser.find_by(user: user, account: account)
-        expect(account_user.role).to eq('agent')
-      end
-
-      context 'when name is not provided' do
-        let(:auth_hash) do
-          {
-            'provider' => 'saml',
-            'uid' => 'saml-uid-123',
-            'info' => {
-              'email' => email
-            }
-          }
-        end
-
-        it 'derives name from email' do
-          user = builder.perform
-          expect(user.name).to eq('saml.user')
-        end
+        expect { builder.perform }.to raise_error(SamlUserBuilder::AuthenticationFailed)
+        expect(User.from_email(email)).to be_nil
       end
     end
 
@@ -238,7 +197,10 @@ RSpec.describe SamlUserBuilder do
                })
       end
 
-      before { saml_settings }
+      before do
+        saml_settings
+        create(:user, email: email, account: account)
+      end
 
       it 'applies administrator role based on SAML groups' do
         user = builder.perform
@@ -246,7 +208,7 @@ RSpec.describe SamlUserBuilder do
         expect(account_user.role).to eq('administrator')
       end
 
-      context 'with custom role mapping' do
+      context 'with custom role mapping', if: ChatwootApp.enterprise? do
         let!(:custom_role) { create(:custom_role, account: account) }
         let(:saml_settings) do
           create(:account_saml_settings,
@@ -325,23 +287,12 @@ RSpec.describe SamlUserBuilder do
       end
 
       it 'reads groups from memberOf attribute' do
-        builder_instance = described_class.new(auth_hash, account_id: account.id)
+        create(:account_saml_settings, account: account)
+        create(:user, email: email, account: account)
+        builder_instance = described_class.new(auth_hash, account.id)
         allow(builder_instance).to receive(:saml_groups).and_return(['CN=Administrators,OU=Groups,DC=example,DC=com'])
         user = builder_instance.perform
         expect(user).to be_persisted
-      end
-    end
-
-    context 'when there are errors' do
-      it 'returns unsaved user object when user creation fails' do
-        allow(User).to receive(:create).and_return(User.new(email: email))
-        user = builder.perform
-        expect(user.persisted?).to be false
-      end
-
-      it 'does not create account association for failed user' do
-        allow(User).to receive(:create).and_return(User.new(email: email))
-        expect { builder.perform }.not_to change(AccountUser, :count)
       end
     end
   end
